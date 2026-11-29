@@ -1,55 +1,90 @@
+using UnityEditor.Experimental;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 
+// Checks if player object has a NavMeshAgent component attached to it. If not, Unity will automatically add one.
+// This script used NavMesh, which is better because it auto navigates around obstacles, rather than just moving in a straight line to the destination.
+[RequireComponent(typeof(NavMeshAgent))]
 public class MovePlayer : MonoBehaviour
 {
-    Rigidbody rb;
-    public LayerMask groundLayer;
-    bool isMoving = false;
-    private Vector3 targetPos = new Vector3();
+    private NavMeshAgent agent;
+    private Camera mainCam;
+
+    [SerializeField]
+    private LayerMask groundLayer;
+    public GameObject reticlePrefab;
+    private float groundOffset = 0.1f; // Offset to prevent reticle from clipping into the ground
+    protected GameObject activeReticle;
+
+
+
+    void Awake() // Called before Start
+    {
+        agent = GetComponent<NavMeshAgent>();
+        mainCam = Camera.main;
+    }
 
     void Start()
     {
-        rb = this.GetComponent<Rigidbody>();
+        
     }
 
-    // Update is called once per frame
     void Update()
     {
-        // 1. Detect Left Mouse Click (0 = Left Click, 1 = Right Click)
-        if (Mouse.current.leftButton.wasPressedThisFrame && Mouse.current != null)
+        // Check if the mouse exists and left-click was pressed this frame
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
         {
-            setTargetPosition();
+            Move();
         }
 
-        // 2. Move the player if they haven't reached the destination yet
-        if (isMoving)
+        // Constantly checks if the reticle should be visible or not, based on the agent's path and velocity
+        HandleReticleVisibility();
+    }
+
+    private void Move()
+    {
+        Vector2 mousePosition = Mouse.current.position.ReadValue();
+        Ray ray = mainCam.ScreenPointToRay(mousePosition);
+
+        // Shoot a ray from the camera through the mouse cursor onto the ground layer with infinite ray
+        if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity, groundLayer))
         {
-            Move(targetPos);
+            agent.SetDestination(hit.point);
+            ReticleCreator(hit.point);
         }
     }
 
-    private void Move(Vector3 target)
+    private void ReticleCreator(Vector3 target)
     {
-        rb.MovePosition(Vector3.MoveTowards(this.transform.position, target, 5f * Time.deltaTime));
+        if (reticlePrefab == null) return; // If reticlePrefab is empty, exit the function
 
+        Vector3 spawnPos = target + Vector3.up * groundOffset; // Offset the reticle slightly above the ground to prevent clipping
+
+        if (activeReticle == null)
+        {
+            activeReticle = Instantiate(reticlePrefab, spawnPos, Quaternion.identity);
+        }
+        else
+        {
+            activeReticle.transform.position = spawnPos;
+            activeReticle.SetActive(true);
+        }
     }
 
-
-    private void setTargetPosition()
+    private void HandleReticleVisibility()
     {
-        // Shoot an invisible laser from the camera through the mouse cursor into the 3D world
-        Vector2 mousePos = Mouse.current.position.ReadValue();
+        // Checks if the reticle is null or inactive, and if so, exits the function early
+        if (activeReticle == null || !activeReticle.activeSelf) return;
 
-        Ray ray = Camera.main.ScreenPointToRay(mousePos);
-        RaycastHit hit;
-
-        // Check if the laser hits something on the Ground Layer
-        if (Physics.Raycast(ray, out hit, 100f, groundLayer))
+        // Hide the reticle once the agent has finished calculating its path and reached the destination
+        if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
         {
-            // Keep the player's current Y height so they don't sink into the floor
-            targetPos = new Vector3(hit.point.x, transform.position.y, hit.point.z);
-            isMoving = true;
+            // If it doesn't have a path or the agent's velocity is zero, hide the reticle
+            if (!agent.hasPath || agent.velocity.sqrMagnitude == 0f)
+            {
+                activeReticle.SetActive(false);
+            }
         }
     }
 }
