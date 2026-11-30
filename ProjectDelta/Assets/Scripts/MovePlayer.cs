@@ -50,8 +50,8 @@ public class MovePlayer : MonoBehaviour
         // Shoot a ray from the camera through the mouse cursor onto the ground layer with infinite ray
         if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity, groundLayer))
         {
-            agent.SetDestination(hit.point);
-            ReticleCreator(hit.point);
+            agent.SetDestination(hit.point); // sets the agent's destination to the point where the ray hit the ground layer
+            ReticleCreator(hit.point); // creates a reticle at the point where the ray hit the ground layer (indicator for where the player is moving to)
         }
     }
 
@@ -63,11 +63,11 @@ public class MovePlayer : MonoBehaviour
 
         if (activeReticle == null)
         {
-            activeReticle = Instantiate(reticlePrefab, spawnPos, Quaternion.identity);
+            activeReticle = Instantiate(reticlePrefab, spawnPos, Quaternion.identity); // create a new reticle at the target position if it doesn't already exist
         }
         else
         {
-            activeReticle.transform.position = spawnPos;
+            activeReticle.transform.position = spawnPos; // use the existing reticle and move it to the new target position if it already exists
             activeReticle.SetActive(true);
         }
     }
