@@ -16,6 +16,14 @@ public class MovePlayer : MonoBehaviour
     public GameObject reticlePrefab;
     private float groundOffset = 0.1f; // Offset to prevent reticle from clipping into the ground
     protected GameObject activeReticle;
+    private States state;
+
+    public enum States
+    {
+        Idle,
+        Moving,
+        Interacting
+    };
 
 
 
@@ -27,15 +35,20 @@ public class MovePlayer : MonoBehaviour
 
     void Start()
     {
-        
+        state = States.Idle; // Set the initial state to Idle
     }
 
     void Update()
     {
         // Check if the mouse exists and left-click was pressed this frame
-        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && (state == States.Idle || state == States.Moving))
         {
             Move();
+        }
+
+        if (state == States.Moving && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
+        {
+            state = States.Idle; // Change the state to Idle when the player has reached the destination
         }
 
         // Constantly checks if the reticle should be visible or not, based on the agent's path and velocity
@@ -51,6 +64,7 @@ public class MovePlayer : MonoBehaviour
         if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity, groundLayer))
         {
             agent.SetDestination(hit.point); // sets the agent's destination to the point where the ray hit the ground layer
+            state = States.Moving; // Change the state to Moving when the player is moving
             ReticleCreator(hit.point); // creates a reticle at the point where the ray hit the ground layer (indicator for where the player is moving to)
         }
     }
@@ -86,5 +100,15 @@ public class MovePlayer : MonoBehaviour
                 activeReticle.SetActive(false);
             }
         }
+    }
+
+    public void StateIdle()
+    {
+        state = States.Idle; // Change the state to Idle when the player is not moving or interacting with an object
+    }
+
+    public void StateInteract()
+    {
+        state = States.Interacting; // Change the state to Interacting when the player is interacting with an object
     }
 }
